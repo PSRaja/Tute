@@ -34,11 +34,6 @@
     <button class="link" id="switch" type="button">New here? Create an account</button>
     <p id="message" role="alert"></p>
   </section>
-  <section id="home" hidden>
-    <h1>You're logged in</h1>
-    <p id="who"></p>
-    <button id="logout" type="button">Log out</button>
-  </section>
 </main>
 <script>
   const $ = (id) => document.getElementById(id);
@@ -59,10 +54,7 @@
     if (!token) return;
     const res = await fetch("/me", { headers: { Authorization: "Bearer " + token } });
     if (!res.ok) return sessionStorage.removeItem("token");
-    const user = await res.json();
-    $("who").textContent = user.email;
-    $("auth").hidden = true;
-    $("home").hidden = false;
+    location.href = "course.html";
   }
 
   $("form").onsubmit = async (event) => {
@@ -85,11 +77,6 @@
     } finally {
       $("submit").disabled = false;
     }
-  };
-
-  $("logout").onclick = () => {
-    sessionStorage.removeItem("token");
-    location.reload();
   };
 
   showHome();
