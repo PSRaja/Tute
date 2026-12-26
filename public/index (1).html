@@ -19,6 +19,13 @@
   button.link { margin-top:12px; background:none; border:0; color:var(--brand); text-decoration:underline; }
   button:disabled { opacity:.6; }
   :focus-visible { outline:3px solid var(--brand); outline-offset:2px; }
+  .show input { display:inline; width:auto; margin:0 6px 0 0; }
+  #google { display:flex; justify-content:center; margin-top:16px; }
+  .pw { display:flex; gap:6px; margin:0 0 16px; }
+  .pw input { margin:0; flex:1; min-width:0; }
+  .pw button { width:48px; padding:0; background:none; color:inherit; }
+  .pw button[aria-pressed="true"] { background:var(--brand); }
+  label[for="password"] { margin-bottom:4px; }
   #message { color:var(--bad); min-height:1.5em; margin:12px 0 0; }
 </style>
 </head>
@@ -28,10 +35,13 @@
     <h1 id="title">Log in</h1>
     <form id="form">
       <label>Email <input id="email" type="email" autocomplete="email" required></label>
-      <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+      <label for="password">Password</label>
+      <div class="pw"><input id="password" type="password" autocomplete="current-password" required><button id="show" type="button" aria-label="Show password" aria-pressed="false">👁</button></div>
       <button id="submit">Log in</button>
     </form>
     <button class="link" id="switch" type="button">New here? Create an account</button>
+    <button class="link" id="forgot" type="button">Forgot password?</button>
+    <div id="google"></div>
     <p id="message" role="alert"></p>
   </section>
 </main>
@@ -79,6 +89,60 @@
     }
   };
 
+  $("show").onclick = () => {
+    const visible = $("password").type === "password";
+    $("password").type = visible ? "text" : "password";
+    $("show").setAttribute("aria-pressed", visible);
+    $("show").setAttribute("aria-label", visible ? "Hide password" : "Show password");
+  };
+
+  $("forgot").onclick = async () => {
+    if (!$("email").value || !$("email").checkValidity()) {
+      $("message").textContent = "Type your email first, then press Forgot password.";
+      return $("email").focus();
+    }
+    const res = await fetch("/forgot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: $("email").value })
+    });
+    const data = await res.json().catch(() => ({}));
+    $("message").textContent = data.message || data.error || "Try again later.";
+  };
+
+  async function googleLogin({ credential }) {
+    const res = await fetch("/google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ credential })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return $("message").textContent = data.error || "Google login failed";
+    sessionStorage.setItem("token", data.token);
+    await showHome();
+  }
+
+  async function setupGoogle() {
+    const { googleClientId } = await (await fetch("/config")).json();
+    if (!googleClientId) {
+      // Visible reminder until GOOGLE_CLIENT_ID is added on the server
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Sign in with Google";
+      button.onclick = () => { $("message").textContent = "Google login is not set up yet: add GOOGLE_CLIENT_ID in Render."; };
+      $("google").append(button);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.onload = () => {
+      google.accounts.id.initialize({ client_id: googleClientId, callback: googleLogin });
+      google.accounts.id.renderButton($("google"), { theme: "outline", size: "large", width: 280 });
+    };
+    document.head.append(script);
+  }
+
+  setupGoogle();
   showHome();
 </script>
 </body>
